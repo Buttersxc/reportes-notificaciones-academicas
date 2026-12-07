@@ -5,6 +5,8 @@ EPIS · UPT — Microservicios · Arquitectura Hexagonal · Spring Boot · MySQL
 El docente publica una nota; el sistema busca la matrícula del estudiante, genera una recomendación de estudio con IA,
 se la envía por Telegram y deja el historial y la trazabilidad de todo el proceso.
 
+**Evidencias (capturas, enlaces y guía de demostración): [docs/EVIDENCIAS.md](docs/EVIDENCIAS.md)**
+
 ## Arquitectura
 
 ```
