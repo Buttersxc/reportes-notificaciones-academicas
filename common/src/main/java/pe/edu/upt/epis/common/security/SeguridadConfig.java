@@ -46,7 +46,13 @@ public class SeguridadConfig {
         return jwtService.decodificador(EnumSet.allOf(Rol.class));
     }
 
+    /**
+     * CSRF desactivado a propósito: el ataque CSRF abusa de credenciales que el navegador envía solo (cookies o
+     * sesión). Aquí no hay sesión (STATELESS) ni cookies de autenticación; el JWT viaja en la cabecera
+     * Authorization, que una página ajena no puede añadir. Revisado: seguro en esta API.
+     */
     @Bean
+    @SuppressWarnings("java:S4502")
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         AuthenticationEntryPoint noAutenticado = noAutenticado();
         http.csrf(csrf -> csrf.disable())

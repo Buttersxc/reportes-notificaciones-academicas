@@ -54,7 +54,7 @@ class NotificacionesApiTest {
                 .andExpect(jsonPath("$.simulado").value(true))
                 .andExpect(jsonPath("$.enlace").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
-        String codigo = instrucciones.replaceAll(".*\"codigo\":\"([A-Z0-9]+)\".*", "$1");
+        String codigo = com.jayway.jsonpath.JsonPath.read(instrucciones, "$.codigo");
         mvc.perform(post("/api/notificaciones/telegram/simular").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chatId\":\"987654321\",\"texto\":\"/start " + codigo + "\"}")
                         .header("Authorization", estudiante))
