@@ -34,6 +34,15 @@ public final class PromedioPonderado {
         return EscalaVigesimal.redondear(notas.stream().mapToDouble(Nota::valor).average().orElse(0));
     }
 
+    /**
+     * Cuántas notas entran en el promedio de {@link #calcular}: las de evaluaciones con peso o, si no hay ninguna
+     * (solo notas antiguas), todas. Así el número que ve el estudiante coincide con el promedio.
+     */
+    public static int notasConsideradas(List<Nota> notas, Map<Long, Double> pesos) {
+        long conPeso = notas.stream().filter(n -> pesoDe(n, pesos) != null).count();
+        return (int) (conPeso > 0 ? conPeso : notas.size());
+    }
+
     /** Porcentaje del curso que ya tiene nota (suma de pesos de las evaluaciones calificadas). */
     public static double pesoEvaluado(List<Nota> notas, Map<Long, Double> pesos) {
         return EscalaVigesimal.redondear(notas.stream()

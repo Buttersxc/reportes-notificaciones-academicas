@@ -110,10 +110,12 @@ public class NotasService implements PublicarNotaUseCase, ConsultarNotasUseCase 
         try {
             List<Nota> delCurso = notas.porEstudiante(nota.codigoEstudiante()).stream()
                     .filter(n -> n.seccionId().equals(nota.seccionId())).toList();
-            double promedio = PromedioPonderado.calcular(delCurso, pesosDe(nota.seccionId()));
+            Map<Long, Double> pesos = pesosDe(nota.seccionId());
+            double promedio = PromedioPonderado.calcular(delCurso, pesos);
             notificaciones.notificarNota(new NotaPublicadaEvento(nota.codigoEstudiante(), nota.nombreEstudiante(),
                     nota.codigoCurso(), nota.nombreCurso(), nota.codigoSeccion(), nota.periodo(),
-                    nota.evaluacion(), nota.valor(), promedio, delCurso.size(), correccion));
+                    nota.evaluacion(), nota.valor(), promedio, PromedioPonderado.notasConsideradas(delCurso, pesos),
+                    correccion));
         } catch (RuntimeException e) {
             // La nota ya está guardada: un fallo de notificación no debe deshacer la publicación.
             auditoria.registrar("NOTIFICACION_NO_SOLICITADA",

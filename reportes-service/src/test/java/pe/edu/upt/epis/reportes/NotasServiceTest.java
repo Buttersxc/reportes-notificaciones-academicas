@@ -76,6 +76,17 @@ class NotasServiceTest {
     }
 
     @Test
+    void elAvisoCuentaSoloLasNotasQueEntranEnElPromedio() {
+        // nota antigua sin evaluación: no tiene peso y no entra en el promedio ponderado
+        memoria.notaAntigua(ANA, 10L, "Trabajo antiguo", 5, LocalDateTime.now().minusDays(30));
+        publicar(ANA, practica, 14, "docente", false);
+        publicar(ANA, examen, 18, "docente", false);
+        // (14 x 30 + 18 x 70) / 100 = 16.8, con 2 evaluaciones (la nota antigua no cuenta)
+        assertEquals(16.8, eventos.get(1).promedioCurso());
+        assertEquals(2, eventos.get(1).evaluacionesRegistradas());
+    }
+
+    @Test
     void rechazaNotasFueraDeEscala() {
         assertThrows(ReglaNegocioException.class, () -> publicar(ANA, practica, 21, "docente", false));
         assertThrows(ReglaNegocioException.class, () -> publicar(ANA, practica, -1, "docente", false));
