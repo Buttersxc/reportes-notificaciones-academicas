@@ -16,9 +16,13 @@ jobs:
   build:
     name: Compilar, probar y analizar
     runs-on: ubuntu-latest
+    # SonarQube Cloud (sonarcloud.io): secreto SONAR_TOKEN y variables SONAR_ORGANIZATION y SONAR_PROJECT_KEY.
+    # SonarQube propio: secretos SONAR_TOKEN y SONAR_HOST_URL (la clave del proyecto sale del pom.xml).
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,11 +37,13 @@ jobs:
       # qualitygate.wait: si el código no supera el Quality Gate de SonarQube, el pipeline se detiene
       # aquí y no se construyen ni publican las imágenes Docker.
       - name: Análisis de calidad con SonarQube (Quality Gate)
-        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && (env.SONAR_HOST_URL != '' || env.SONAR_ORGANIZATION != '') }}
         run: >-
           mvn -B sonar:sonar
-          -Dsonar.token=$SONAR_TOKEN
-          -Dsonar.host.url=$SONAR_HOST_URL
+          -Dsonar.token="$SONAR_TOKEN"
+          -Dsonar.host.url="${SONAR_HOST_URL:-https://sonarcloud.io}"
+          ${SONAR_ORGANIZATION:+-Dsonar.organization="$SONAR_ORGANIZATION"}
+          ${SONAR_PROJECT_KEY:+-Dsonar.projectKey="$SONAR_PROJECT_KEY"}
           -Dsonar.qualitygate.wait=true
           -Dsonar.qualitygate.timeout=300
 

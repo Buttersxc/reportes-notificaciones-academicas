@@ -244,8 +244,13 @@ probar el vínculo, la web muestra el código y un botón que simula el `/start`
 - Pruebas: `mvn verify` (JUnit 5, Mockito, MockMvc con H2; cobertura con JaCoCo).
 - SonarQube: `mvn verify sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<token>`
   (la versión del scanner está fijada en el `pom.xml` padre).
-- GitHub Actions (`.github/workflows/ci.yml`): compila y prueba → análisis SonarQube con **Quality Gate** (si existen
-  los secretos `SONAR_TOKEN` y `SONAR_HOST_URL`; si el código no lo supera, el pipeline se detiene) → construye las
+- SonarQube Cloud: el análisis del repositorio se publica en
+  <https://sonarcloud.io/project/overview?id=Buttersxc_reportes-notificaciones-academicas>. Lo hace el CI (el
+  *Automatic Analysis* de SonarCloud está apagado para que use la cobertura de JaCoCo) con el secreto `SONAR_TOKEN`
+  y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`. Con un SonarQube propio, usa los secretos
+  `SONAR_TOKEN` y `SONAR_HOST_URL`.
+- GitHub Actions (`.github/workflows/ci.yml`): compila y prueba → análisis SonarQube con **Quality Gate** (si el
+  código no lo supera, el pipeline se detiene) → construye las
   7 imágenes Docker y, en `main`, las publica en GHCR con las etiquetas `latest` y `sha-<commit>` → **despliega** esa
   versión en el servidor (ver abajo). En un *pull request* solo compila, prueba y construye las imágenes, sin publicar.
 - Salud: `GET /actuator/health` en cada servicio. Con `MENSAJERIA=rest` RabbitMQ no se usa y no afecta el estado;
