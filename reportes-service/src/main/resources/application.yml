@@ -1,0 +1,38 @@
+server:
+  port: 8083
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: reportes-service
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/academica_db?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:epis-upt-clave-secreta-jwt-cambiar-en-produccion-2026}
+  # rest = llamada directa al MS Notificaciones | rabbitmq = evento asíncrono (broker opcional)
+  mensajeria: ${MENSAJERIA:rest}
+  clients:
+    estudiantes-url: ${ESTUDIANTES_URL:http://localhost:8082}
+    notificaciones-url: ${NOTIFICACIONES_URL:http://localhost:8084}
+    auditoria-url: ${AUDITORIA_URL:http://localhost:8086}

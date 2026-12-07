@@ -1,0 +1,47 @@
+server:
+  port: 8084
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: notificaciones-service
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/notificaciones_db?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:epis-upt-clave-secreta-jwt-cambiar-en-produccion-2026}
+  # rest = recibe la nota por HTTP | rabbitmq = la consume del broker (opcional)
+  mensajeria: ${MENSAJERIA:rest}
+  telegram:
+    # Sin token el envío se SIMULA (queda en el historial como SIMULADO)
+    token: ${TELEGRAM_BOT_TOKEN:}
+    # Con token, el servicio lee los mensajes del bot (long polling) para atender /start CODIGO
+    polling: ${TELEGRAM_POLLING:true}
+    api-url: ${TELEGRAM_API_URL:https://api.telegram.org}
+  clients:
+    ia-url: ${IA_URL:http://localhost:8085}
+    estudiantes-url: ${ESTUDIANTES_URL:http://localhost:8082}
+    auditoria-url: ${AUDITORIA_URL:http://localhost:8086}

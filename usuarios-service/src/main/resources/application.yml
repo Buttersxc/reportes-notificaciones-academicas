@@ -1,0 +1,38 @@
+server:
+  port: 8081
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: usuarios-service
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/academica_db?createDatabaseIfNotExist=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:epis-upt-clave-secreta-jwt-cambiar-en-produccion-2026}
+    expiracion-minutos: ${JWT_EXPIRACION_MIN:60}
+  seed:
+    enabled: ${SEED_ENABLED:true}
+    password: ${SEED_PASSWORD:Cambiar123*}
+  # Producción (SEED_ENABLED=false): primer administrador, solo si aún no hay ninguno activo
+  admin-inicial:
+    usuario: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:}
+  clients:
+    auditoria-url: ${AUDITORIA_URL:http://localhost:8086}
+    estudiantes-url: ${ESTUDIANTES_URL:http://localhost:8082}

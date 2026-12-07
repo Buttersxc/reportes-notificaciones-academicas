@@ -1,0 +1,102 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # ---- API REST de cada microservicio ----
+            - id: usuarios
+              uri: ${USUARIOS_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/**,/api/usuarios/**
+            - id: estudiantes
+              uri: ${ESTUDIANTES_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/estudiantes/**,/api/cursos/**,/api/secciones/**,/api/matriculas/**,/api/academico/**
+            - id: reportes
+              uri: ${REPORTES_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/notas/**,/api/reportes/**,/api/evaluaciones/**
+            - id: notificaciones
+              uri: ${NOTIFICACIONES_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/notificaciones/**
+            - id: ia
+              uri: ${IA_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/ia/**
+            - id: auditoria
+              uri: ${AUDITORIA_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/auditoria/**
+            # ---- Documentación OpenAPI de cada microservicio (agregada en el Swagger del gateway) ----
+            - id: docs-usuarios
+              uri: ${USUARIOS_URL:http://localhost:8081}
+              predicates:
+                - Path=/docs/usuarios/v3/api-docs
+              filters:
+                - RewritePath=/docs/usuarios/(?<segment>.*), /${segment}
+            - id: docs-estudiantes
+              uri: ${ESTUDIANTES_URL:http://localhost:8082}
+              predicates:
+                - Path=/docs/estudiantes/v3/api-docs
+              filters:
+                - RewritePath=/docs/estudiantes/(?<segment>.*), /${segment}
+            - id: docs-reportes
+              uri: ${REPORTES_URL:http://localhost:8083}
+              predicates:
+                - Path=/docs/reportes/v3/api-docs
+              filters:
+                - RewritePath=/docs/reportes/(?<segment>.*), /${segment}
+            - id: docs-notificaciones
+              uri: ${NOTIFICACIONES_URL:http://localhost:8084}
+              predicates:
+                - Path=/docs/notificaciones/v3/api-docs
+              filters:
+                - RewritePath=/docs/notificaciones/(?<segment>.*), /${segment}
+            - id: docs-ia
+              uri: ${IA_URL:http://localhost:8085}
+              predicates:
+                - Path=/docs/ia/v3/api-docs
+              filters:
+                - RewritePath=/docs/ia/(?<segment>.*), /${segment}
+            - id: docs-auditoria
+              uri: ${AUDITORIA_URL:http://localhost:8086}
+              predicates:
+                - Path=/docs/auditoria/v3/api-docs
+              filters:
+                - RewritePath=/docs/auditoria/(?<segment>.*), /${segment}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Usuarios y Autenticación
+        url: /docs/usuarios/v3/api-docs
+      - name: Estudiantes y Matrícula
+        url: /docs/estudiantes/v3/api-docs
+      - name: Reportes de Notas
+        url: /docs/reportes/v3/api-docs
+      - name: Notificaciones Telegram
+        url: /docs/notificaciones/v3/api-docs
+      - name: IA Académica
+        url: /docs/ia/v3/api-docs
+      - name: Auditoría e Historial
+        url: /docs/auditoria/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:epis-upt-clave-secreta-jwt-cambiar-en-produccion-2026}

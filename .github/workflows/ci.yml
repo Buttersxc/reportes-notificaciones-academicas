@@ -1,0 +1,170 @@
+name: CI/CD
+
+# Pipeline del diagrama: GitHub -> GitHub Actions -> SonarQube -> Docker (GHCR) -> Despliegue
+#   build      : compila, ejecuta las pruebas y pasa el Quality Gate de SonarQube
+#   imagenes   : construye las 7 imágenes; en main las publica en GHCR (latest y sha-<commit>)
+#   desplegar  : en main, actualiza el servidor por SSH con docker-compose.prod.yml (si está configurado)
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar, probar y analizar
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Compilar y ejecutar pruebas (con cobertura JaCoCo)
+        run: mvn -B verify
+      # qualitygate.wait: si el código no supera el Quality Gate de SonarQube, el pipeline se detiene
+      # aquí y no se construyen ni publican las imágenes Docker.
+      - name: Análisis de calidad con SonarQube (Quality Gate)
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
+        run: >-
+          mvn -B sonar:sonar
+          -Dsonar.token=$SONAR_TOKEN
+          -Dsonar.host.url=$SONAR_HOST_URL
+          -Dsonar.qualitygate.wait=true
+          -Dsonar.qualitygate.timeout=300
+
+  imagenes:
+    name: Imagen Docker (${{ matrix.modulo }})
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        modulo:
+          - usuarios-service
+          - estudiantes-service
+          - reportes-service
+          - notificaciones-service
+          - ia-service
+          - auditoria-service
+          - api-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Iniciar sesión en GHCR (solo en main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Nombre en minúsculas (GHCR lo exige), etiqueta latest solo en main y sha-<commit> para desplegar
+      # exactamente esta versión; la etiqueta org.opencontainers.image.source enlaza el paquete con el repositorio.
+      - name: Etiquetas de la imagen
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.modulo }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
+          labels: |
+            org.opencontainers.image.title=${{ matrix.modulo }}
+      - name: Construir (y publicar en main) la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: MODULE=${{ matrix.modulo }}
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.modulo }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.modulo }}
+
+  # Despliegue continuo: solo en push a main, después de publicar las 7 imágenes. Si no están los secretos
+  # DEPLOY_HOST, DEPLOY_USER y DEPLOY_SSH_KEY, el job termina sin desplegar (aviso en el resumen).
+  desplegar:
+    name: Desplegar en el servidor
+    needs: imagenes
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: ${{ vars.DEPLOY_URL }}
+    # Un despliegue a la vez y sin cancelar uno que ya está en curso
+    concurrency:
+      group: produccion
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'reportes-academicos' }}
+    steps:
+      - name: Comprobar la configuración del despliegue
+        id: config
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] && [ -n "$DEPLOY_SSH_KEY" ]; then
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Despliegue omitido: faltan los secretos DEPLOY_HOST, DEPLOY_USER y DEPLOY_SSH_KEY (ver README, Despliegue en producción)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.listo == 'true'
+      - name: Preparar la conexión SSH
+        if: steps.config.outputs.listo == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/despliegue
+          chmod 600 ~/.ssh/despliegue
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::Sin DEPLOY_KNOWN_HOSTS se confía en la huella que devuelve el servidor ahora (ssh-keyscan)."
+            ssh-keyscan -p "$DEPLOY_PORT" "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
+          cat > ~/.ssh/config <<EOF
+          Host servidor
+            HostName $DEPLOY_HOST
+            User $DEPLOY_USER
+            Port $DEPLOY_PORT
+            IdentityFile ~/.ssh/despliegue
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+      - name: Copiar los archivos de despliegue al servidor
+        if: steps.config.outputs.listo == 'true'
+        run: |
+          ssh servidor "mkdir -p '$DEPLOY_PATH/docker/mysql'"
+          scp docker-compose.prod.yml scripts/desplegar.sh .env.prod.example "servidor:$DEPLOY_PATH/"
+          scp docker/mysql/init.sql docker/mysql/usuario-app.sh "servidor:$DEPLOY_PATH/docker/mysql/"
+      # El token del job solo sirve mientras dura el job; se pasa por stdin y se cierra la sesión al terminar.
+      - name: Descargar y arrancar la nueva versión
+        if: steps.config.outputs.listo == 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: sha-${{ github.sha }}
+        run: |
+          DUENO="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          printf '%s' "$GHCR_TOKEN" | ssh servidor "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh servidor "cd '$DEPLOY_PATH' && sh desplegar.sh '$VERSION' '$DUENO'"
+      - name: Cerrar la sesión de GHCR en el servidor
+        if: always() && steps.config.outputs.listo == 'true'
+        run: ssh servidor "docker logout ghcr.io" || true

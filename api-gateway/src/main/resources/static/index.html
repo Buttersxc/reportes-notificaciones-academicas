@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPIS · Reportes y Notificaciones Académicas</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --texto: #1c2333; --suave: #5b6478; --borde: #dfe3ee;
+    --primario: #0b4a9e; --primario-t: #ffffff; --ok: #1b7f4c; --mal: #b3261e; --aviso: #8a5a00;
+    --cab-1: #0d55b3; --cab-2: #083a7d; --acento: #f2b632;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1420; --card: #171e2d; --texto: #e7ebf5; --suave: #9aa5bd; --borde: #2a3348;
+            --primario: #5b9bff; --primario-t: #0b1220; --ok: #4cc38a; --mal: #ff8a80; --aviso: #f0b429;
+            --cab-1: #1a2c52; --cab-2: #111d36; --acento: #d9a42b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--texto); }
+  header { position: sticky; top: 0; z-index: 10; color: #fff; padding: 10px 20px;
+           background: linear-gradient(115deg, var(--cab-1), var(--cab-2));
+           border-bottom: 2px solid var(--acento); box-shadow: 0 4px 16px rgba(6, 18, 42, .18);
+           display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .01em; }
+  .marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .marca small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .14em; opacity: .75; line-height: 1.3; }
+  .logo, .avatar { display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, .14);
+                   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+  .logo { width: 38px; height: 38px; border-radius: 10px; }
+  .logo svg { width: 22px; height: 22px; }
+  header .usuario { display: flex; gap: 10px; align-items: center; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; font-weight: 700; font-size: 15px; text-transform: uppercase; }
+  .quien { display: grid; line-height: 1.25; margin-right: 6px; }
+  .quien strong { font-size: 14px; font-weight: 600; }
+  .quien span { font-size: 12px; opacity: .78; }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  nav button { background: var(--card); color: var(--texto); border: 1px solid var(--borde); border-radius: 8px;
+               padding: 8px 14px; cursor: pointer; font: inherit; }
+  nav button[aria-current="true"] { background: var(--primario); color: var(--primario-t); border-color: var(--primario); }
+  .card { background: var(--card); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h2, .card h3 { margin: 0 0 10px; font-size: 16px; }
+  .login { max-width: 380px; margin: 48px auto; }
+  form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--suave); }
+  input, select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borde);
+                  background: var(--bg); color: var(--texto); min-width: 0; }
+  button.primario, header button { background: var(--primario); color: var(--primario-t); border: 0; border-radius: 8px;
+                                   padding: 9px 16px; font: inherit; cursor: pointer; }
+  header button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 14px; color: #fff;
+                  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .35);
+                  transition: background-color .15s, border-color .15s; }
+  header button:hover { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .6); }
+  header button svg { width: 16px; height: 16px; }
+  header button:focus-visible { outline-color: #fff; }
+  @media (max-width: 560px) {
+    header { padding: 10px 14px; } header h1 { font-size: 15px; }
+    .logo { width: 34px; height: 34px; } .quien span { display: none; }
+  }
+  button.chico { padding: 4px 10px; font-size: 13px; border-radius: 6px; border: 1px solid var(--borde);
+                 background: var(--bg); color: var(--texto); cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+  .tabla { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  .msg { margin-top: 10px; font-size: 14px; white-space: pre-line; }
+  .msg.ok { color: var(--ok); } .msg.error { color: var(--mal); }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12px; font-weight: 600;
+           border: 1px solid currentColor; }
+  .APROBADO, .ENVIADO { color: var(--ok); } .DESAPROBADO, .FALLIDO { color: var(--mal); }
+  .SIMULADO, .SIN_VINCULO, .CORREGIDA { color: var(--aviso); } .HISTORICA { color: var(--suave); }
+  .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+  .vacio { color: var(--suave); font-style: italic; }
+  .promedio { font-size: 26px; font-weight: 700; }
+  .fila { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between; }
+  .codigo-vinculo { font: 700 22px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .12em; }
+  a.primario { display: inline-block; background: var(--primario); color: var(--primario-t); border-radius: 8px;
+               padding: 9px 16px; text-decoration: none; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 16px;
+          display: grid; gap: 2px; align-content: start; }
+  .stat-titulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--suave); }
+  .stat-valor { font-size: 28px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .stat-detalle { font-size: 13px; color: var(--suave); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+  .stat.caido .stat-valor { color: var(--suave); } .stat.caido .stat-detalle { color: var(--mal); }
+  .pendientes { list-style: none; margin: 0; padding: 0; }
+  .pendientes li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between;
+                   padding: 9px 0; border-bottom: 1px solid var(--borde); }
+  .pendientes li:last-child { border-bottom: 0; }
+  .pendientes small { display: block; color: var(--suave); }
+  .todo-ok { color: var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11v5c0 1.4 2.7 3 6 3s6-1.6 6-3v-5"/><path d="M22 9v5"/>
+      </svg>
+    </span>
+    <div><small>EPIS</small><h1>Reportes y Notificaciones Académicas</h1></div>
+  </div>
+  <div class="usuario" id="barra" hidden></div>
+</header>
+<main id="app"></main>
+
+<script>
+'use strict';
+const ROLES = { ESTUDIANTE: 'Estudiante', DOCENTE: 'Docente', ADMINISTRADOR: 'Administrador' };
+let sesion = null;
+try { sesion = JSON.parse(sessionStorage.getItem('sesion') || 'null'); } catch (e) { sesion = null; }
+
+// ---------- utilidades ----------
+const h = (tag, props = {}, ...hijos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  hijos.flat().forEach(c => e.append(c instanceof Node ? c : document.createTextNode(c ?? '')));
+  return e;
+};
+const fecha = f => f ? new Date(f).toLocaleString('es-PE') : '';
+const ICONO_SALIR = (() => {
+  const t = document.createElement('template');
+  t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+    + 'stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
+    + '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>';
+  return t.content.firstChild;
+})();
+
+async function api(ruta, metodo = 'GET', cuerpo) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (sesion) headers.Authorization = 'Bearer ' + sesion.token;
+  const r = await fetch(ruta, { method: metodo, headers, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  if (r.status === 401 && sesion && ruta !== '/api/auth/login') { cerrarSesion(); throw new Error('La sesión expiró'); }
+  const texto = await r.text();
+  const datos = texto ? JSON.parse(texto) : null;
+  if (!r.ok) throw new Error(datos?.error || datos?.message || ('Error ' + r.status));
+  return datos;
+}
+
+function tabla(columnas, filas) {
+  if (!filas.length) return h('p', { class: 'vacio' }, 'Sin registros.');
+  return h('div', { class: 'tabla' }, h('table', {},
+    h('thead', {}, h('tr', {}, columnas.map(c => h('th', {}, c[0])))),
+    h('tbody', {}, filas.map(f => h('tr', {}, columnas.map(c => h('td', {}, c[1](f))))))));
+}
+const badge = t => h('span', { class: 'badge ' + t }, t);
+const marcaCorregida = titulo => h('span', { class: 'badge CORREGIDA', title: titulo || 'Nota corregida' }, 'corregida');
+/** Nota anterior a las evaluaciones que la migración no pudo enlazar: no tiene peso. */
+const conMarcaHistorica = (nombre, titulo) => [nombre, ' ', h('span', { class: 'badge HISTORICA', title: titulo }, 'histórica')];
+const pct = v => (Math.round(v * 100) / 100) + ' %';
+const vacio = texto => h('p', { class: 'vacio' }, texto);
+const estadoVinculo = v => h('span', { class: 'badge ' + (v.activo ? 'APROBADO' : 'DESAPROBADO') }, v.activo ? 'Activo' : 'Pausado');
+
+/** Envía el formulario con fn(datos) y muestra en msg el texto que devuelva o el error. */
+function alEnviar(form, msg, fn) {
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    msg.className = 'msg'; msg.textContent = '';
+    const datos = Object.fromEntries(new FormData(form).entries());
+    try {
+      const texto = await fn(datos);
+      msg.className = 'msg ok'; msg.textContent = texto || 'Listo';
+    } catch (e) { msg.className = 'msg error'; msg.textContent = e.message; }
+  });
+}
+
+/** Formulario genérico: campos [{n, l, tipo, opciones, valor (opción elegida), req, extra}] */
+function formulario(campos, textoBoton, fn) {
+  const msg = h('div', { class: 'msg', role: 'status' });
+  const form = h('form', {},
+    campos.map(c => h('label', {}, c.l,
+      c.opciones
+        ? h('select', { name: c.n, required: c.req !== false },
+            c.opciones.map(o => h('option', { value: o[0], selected: c.valor != null && String(o[0]) === String(c.valor) }, o[1])))
+        : h('input', { name: c.n, type: c.tipo || 'text', required: c.req !== false, ...(c.extra || {}) }))),
+    h('button', { class: 'primario', type: 'submit' }, textoBoton));
+  alEnviar(form, msg, fn);
+  return h('div', {}, form, msg);
+}
+const tarjeta = (titulo, ...contenido) => h('section', { class: 'card' }, titulo ? h('h2', {}, titulo) : '', contenido);
+
+/** Secciones que el usuario puede gestionar: las suyas si es docente, todas si es administrador. */
+async function seccionesPropias() {
+  const [secciones, cursos] = await Promise.all([api('/api/secciones'), api('/api/cursos')]);
+  const nombre = id => cursos.find(c => c.id === id)?.nombre || 'Curso ' + id;
+  return secciones.filter(s => sesion.rol === 'ADMINISTRADOR' || s.docente === sesion.username)
+    .map(s => ({ id: s.id, texto: `${nombre(s.cursoId)} · ${s.codigo} · ${s.periodo}` }));
+}
+const selectorSeccion = (propias, alCambiar) =>
+  h('select', { onchange: ev => alCambiar(Number(ev.target.value)) }, propias.map(s => h('option', { value: s.id }, s.texto)));
+
+// ---------- vistas comunes ----------
+function reporteVista(r) {
+  if (!r.cursos.length) return h('p', { class: 'vacio' }, 'Aún no hay notas publicadas.');
+  return h('div', {},
+    h('p', {}, h('strong', {}, r.nombreEstudiante || r.codigoEstudiante), ' · promedio general ', h('strong', {}, r.promedioGeneral)),
+    r.cursos.map(c => tarjeta(null,
+      h('div', { class: 'fila' },
+        h('h3', {}, `${c.nombreCurso} (${c.codigoCurso}) · Sección ${c.seccion} · ${c.periodo}`),
+        h('div', {}, h('span', { class: 'promedio' }, c.promedio.toFixed(2)), ' ', badge(c.condicion))),
+      vacio(c.pesoEvaluado > 0
+        ? `Promedio ponderado · ${pct(c.pesoEvaluado)} del curso evaluado`
+        : 'Promedio simple (notas anteriores a las evaluaciones)'),
+      tabla([['Evaluación', n => n.evaluacionId == null && c.pesoEvaluado > 0
+          ? conMarcaHistorica(n.evaluacion, 'Anterior a las evaluaciones: no cuenta en el promedio ponderado') : n.evaluacion],
+        ['Peso', n => n.peso == null ? '—' : pct(n.peso)],
+        ['Nota', n => [n.valor.toFixed(2), n.corregida ? ' ' : '', n.corregida ? marcaCorregida() : '']],
+        ['Fecha', n => fecha(n.fecha)]], c.notas))));
+}
+/** Tabla de secciones con el docente actual y un selector para reasignarlo. */
+function docentesDeSecciones(secciones, nombreCurso, opcDocentes) {
+  const aviso = h('div', { class: 'msg', role: 'status' });
+  const contenedor = h('div');
+  const pintarTabla = () => contenedor.replaceChildren(tabla([
+    ['Curso', s => nombreCurso(s.cursoId)], ['Sección', s => s.codigo], ['Periodo', s => s.periodo],
+    ['Docente', s => s.docente || '—'],
+    ['Reasignar', s => {
+      const sel = h('select', { 'aria-label': `Docente de la sección ${s.codigo}` },
+        opcDocentes.map(o => h('option', { value: o[0], selected: o[0] === s.docente }, o[1])));
+      return h('div', { class: 'acciones' }, sel, h('button', { class: 'chico', onclick: async () => {
+        try {
+          const r = await api(`/api/secciones/${s.id}/docente`, 'PUT', { docente: sel.value });
+          s.docente = r.docente;
+          aviso.className = 'msg ok'; aviso.textContent = `Sección ${s.codigo} · ${s.periodo}: docente ${r.docente}`;
+          pintarTabla();
+        } catch (e) { aviso.className = 'msg error'; aviso.textContent = e.message; }
+      } }, 'Asignar'));
+    }]], secciones));
+  pintarTabla();
+  return h('div', {}, aviso, contenedor);
+}
+/** Vínculo por el bot: código de un solo uso que el estudiante envía con /start (o abriendo el enlace t.me). */
+function vincularConCodigo(alVincular) {
+  const zona = h('div'), msg = h('div', { class: 'msg', role: 'status' });
+  const avisar = (texto, error) => { msg.className = 'msg ' + (error ? 'error' : 'ok'); msg.textContent = texto; };
+  const vinculoActual = async () => {
+    try { return await api('/api/notificaciones/vinculos/' + sesion.codigoEstudiante); } catch (e) { return null; }
+  };
+  let turno = 0;
+  // con bot real: cada 4 s mira si ya llegó el /start, hasta que venza el código o se cambie de pestaña
+  const esperarVinculo = async fechaAnterior => {
+    const mio = ++turno, vence = Date.now() + 15 * 60 * 1000;
+    while (mio === turno && Date.now() < vence) {
+      await new Promise(r => setTimeout(r, 4000));
+      if (mio !== turno || !zona.isConnected) return;
+      const v = await vinculoActual();
+      if (v && v.fecha !== fechaAnterior) {
+        zona.replaceChildren();
+        avisar('¡Telegram vinculado! Desde ahora recibirás tus notas en ese chat.');
+        alVincular();
+        return;
+      }
+    }
+  };
+  const instrucciones = c => {
+    const codigo = h('p', {}, 'Tu código: ', h('span', { class: 'codigo-vinculo' }, c.codigo),
+      ' · sirve una sola vez, hasta ', fecha(c.expira));
+    if (!c.simulado) {
+      return h('div', {}, codigo,
+        c.enlace ? h('p', {}, h('a', { class: 'primario', href: c.enlace, target: '_blank', rel: 'noopener' }, `Abrir @${c.bot} en Telegram`)) : '',
+        vacio(c.bot
+          ? `En el chat del bot pulsa «Iniciar» (o envíale /start ${c.codigo}). Esta página se actualizará sola.`
+          : `Envía /start ${c.codigo} al bot de Telegram de la escuela. Esta página se actualizará sola.`));
+    }
+    return h('div', {}, codigo,
+      vacio('Modo simulado: el servidor no tiene TELEGRAM_BOT_TOKEN, así que no hay un bot real. '
+        + 'Simula el mensaje que enviarías al bot desde tu chat:'),
+      formulario([{ n: 'chatId', l: 'chatId de prueba', extra: { inputmode: 'numeric', pattern: '-?[0-9]{5,20}' } }],
+        `Simular /start ${c.codigo}`, async d => {
+          const r = await api('/api/notificaciones/telegram/simular', 'POST', { chatId: d.chatId.trim(), texto: '/start ' + c.codigo });
+          alVincular();
+          return 'Respuesta del bot: ' + r.respuesta;
+        }));
+  };
+  const boton = h('button', { class: 'primario', type: 'button', onclick: async () => {
+    boton.disabled = true; msg.textContent = '';
+    try {
+      const anterior = await vinculoActual();
+      const c = await api(`/api/notificaciones/vinculos/${sesion.codigoEstudiante}/codigo`, 'POST');
+      zona.replaceChildren(instrucciones(c));
+      boton.textContent = 'Generar otro código';
+      if (!c.simulado) esperarVinculo(anterior?.fecha);
+    } catch (e) { avisar(e.message, true); }
+    finally { boton.disabled = false; }
+  } }, 'Generar código');
+  return h('div', {},
+    vacio('Genera un código de un solo uso (vale 15 minutos) y envíaselo al bot desde tu Telegram: así se comprueba que el chat es tuyo.'),
+    h('p', {}, boton), zona, msg);
+}
+const historialTabla = lista => tabla([
+  ['Fecha', x => fecha(x.fecha)], ['Estudiante', x => x.codigoEstudiante], ['Curso', x => x.curso],
+  ['Evaluación', x => x.evaluacion], ['Nota', x => x.nota.toFixed(2)], ['Estado', x => badge(x.estado)], ['Detalle', x => x.detalle || '']], lista);
+
+async function cargarEn(contenedor, fn) {
+  contenedor.replaceChildren(h('p', { class: 'vacio' }, 'Cargando…'));
+  try { contenedor.replaceChildren(await fn()); }
+  catch (e) { contenedor.replaceChildren(h('p', { class: 'msg error' }, e.message)); }
+}
+
+/** Abre otra pestaña del menú, como si se pulsara su botón. */
+const irA = vista => document.querySelector(`nav button[data-vista="${vista}"]`)?.click();
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const resumirCodigos = (lista, max = 5) => lista.slice(0, max).join(', ') + (lista.length > max ? ` y ${lista.length - max} más` : '');
+
+/** Panel del administrador: totales de cada microservicio, pendientes y actividad reciente. */
+function panelAdministrador() {
+  const stats = h('div', { class: 'stats', 'aria-live': 'polite' }, vacio('Cargando…'));
+  const pendientes = h('div'), envios = h('div'), actividad = h('div');
+  const hora = h('span', { class: 'vacio' });
+  const boton = h('button', { class: 'chico', type: 'button', onclick: () => actualizar() }, 'Actualizar');
+
+  const stat = (titulo, valor, ...detalle) => h('div', { class: 'stat' },
+    h('span', { class: 'stat-titulo' }, titulo), h('strong', { class: 'stat-valor' }, String(valor)),
+    h('span', { class: 'stat-detalle' }, detalle.flat()));
+  const caido = (titulo, servicio) => h('div', { class: 'stat caido' },
+    h('span', { class: 'stat-titulo' }, titulo), h('strong', { class: 'stat-valor' }, '—'),
+    h('span', { class: 'stat-detalle' }, `MS ${servicio} no disponible`));
+  const porcentaje = (parte, total) => total ? Math.round(parte * 100 / total) + ' %' : '—';
+
+  let ocupado = false;
+  const actualizar = async () => {
+    if (ocupado) return;
+    ocupado = true; boton.disabled = true;
+    try { await pintarPanel(); }
+    catch (e) { pendientes.replaceChildren(h('p', { class: 'msg error' }, e.message)); }
+    finally { ocupado = false; boton.disabled = false; }
+  };
+  const pintarPanel = async () => {
+    // cada microservicio responde por su cuenta: si uno está caído, el resto del panel se muestra igual
+    const rutas = ['/api/usuarios', '/api/academico/resumen', '/api/reportes/resumen', '/api/notificaciones/resumen',
+      '/api/ia/resumen', '/api/auditoria/resumen', '/api/estudiantes', '/api/secciones', '/api/notificaciones/vinculos',
+      '/api/notificaciones/historial?limite=5', '/api/auditoria?limite=8', '/api/cursos'];
+    const r = (await Promise.allSettled(rutas.map(ruta => api(ruta))))
+      .map(x => x.status === 'fulfilled' ? x.value : null);
+    const [usuarios, academico, notas, notif, ia, audit, estudiantes, secciones, vinculos, ultimosEnvios, ultimaActividad, cursos] = r;
+    const nombreCurso = id => cursos?.find(c => c.id === id)?.codigo || 'Curso ' + id;
+    if (!sesion) return;   // la sesión expiró mientras tanto
+
+    const contarRol = rol => usuarios.filter(u => u.rol === rol).length;
+    stats.replaceChildren(
+      usuarios ? stat('Usuarios', usuarios.length, `${plural(usuarios.filter(u => u.activo).length, 'activo', 'activos')} · `
+        + `${plural(contarRol('ESTUDIANTE'), 'estudiante', 'estudiantes')} · ${plural(contarRol('DOCENTE'), 'docente', 'docentes')} · `
+        + plural(contarRol('ADMINISTRADOR'), 'administrador', 'administradores'))
+        : caido('Usuarios', 'Usuarios'),
+      academico ? stat('Estudiantes', academico.estudiantes, plural(academico.matriculas, 'matrícula', 'matrículas')) : caido('Estudiantes', 'Estudiantes'),
+      academico ? stat('Cursos', academico.cursos, plural(academico.secciones, 'sección', 'secciones')) : caido('Cursos', 'Estudiantes'),
+      notas ? stat('Notas publicadas', notas.notas,
+        `${plural(notas.evaluaciones, 'evaluación', 'evaluaciones')} · ${plural(notas.corregidas, 'corregida', 'corregidas')} · `
+        + `${plural(notas.estudiantes, 'estudiante', 'estudiantes')} con notas`)
+        : caido('Notas publicadas', 'Reportes'),
+      notas ? stat('Aprobación', porcentaje(notas.aprobatorias, notas.notas),
+        `${plural(notas.aprobatorias, 'aprobatoria', 'aprobatorias')} · ${plural(notas.desaprobatorias, 'desaprobatoria', 'desaprobatorias')}`) : caido('Aprobación', 'Reportes'),
+      notif ? stat('Notificaciones', notif.envios, Object.entries(notif.enviosPorEstado)
+        .map(([estado, n]) => h('span', { class: 'badge ' + estado, title: estado }, `${estado} ${n}`)))
+        : caido('Notificaciones', 'Notificaciones'),
+      notif ? stat('Telegram activos', notif.vinculosActivos, `de ${plural(notif.vinculos, 'vínculo', 'vínculos')} · `
+        + plural(notif.vinculos - notif.vinculosActivos, 'pausado', 'pausados')) : caido('Telegram', 'Notificaciones'),
+      ia ? stat('Recomendaciones IA', ia.total, Object.entries(ia.porOrigen).map(([o, n]) => `${o} ${n}`).join(' · ') || 'Ninguna aún')
+        : caido('Recomendaciones IA', 'IA'),
+      audit ? stat('Auditoría', audit.total, `${plural(audit.ultimas24h, 'evento', 'eventos')} en las últimas 24 h`) : caido('Auditoría', 'Auditoría'));
+
+    // pendientes que el administrador puede resolver desde otras pestañas
+    const items = [], sinDatos = [];
+    const item = (texto, codigos, vista, etiqueta) => items.push(h('li', {},
+      h('span', {}, texto, h('small', {}, resumirCodigos(codigos))),
+      h('button', { class: 'chico', type: 'button', onclick: () => irA(vista) }, etiqueta)));
+    if (usuarios && secciones) {
+      const docentes = new Set(usuarios.filter(u => u.rol === 'DOCENTE' && u.activo).map(u => u.username));
+      const huerfanas = secciones.filter(s => !docentes.has(s.docente));
+      if (huerfanas.length) item(`${plural(huerfanas.length, 'sección', 'secciones')} con un docente inactivo o sin cuenta`,
+        huerfanas.map(s => `${nombreCurso(s.cursoId)} ${s.codigo} ${s.periodo} (${s.docente || 'sin docente'})`), 'academico', 'Reasignar docente');
+    } else sinDatos.push('docentes de las secciones');
+    if (usuarios && estudiantes) {
+      const cuentas = new Set(usuarios.filter(u => u.rol === 'ESTUDIANTE').map(u => u.codigoEstudiante));
+      const sinCuenta = estudiantes.filter(e => !cuentas.has(e.codigo));
+      if (sinCuenta.length) item(`${plural(sinCuenta.length, 'estudiante', 'estudiantes')} sin cuenta para ingresar`,
+        sinCuenta.map(e => e.codigo), 'usuarios', 'Crear cuenta');
+    } else sinDatos.push('cuentas de estudiantes');
+    if (estudiantes && vinculos) {
+      const activos = new Set(vinculos.filter(v => v.activo).map(v => v.codigoEstudiante));
+      const sinTelegram = estudiantes.filter(e => !activos.has(e.codigo));
+      if (sinTelegram.length) item(`${plural(sinTelegram.length, 'estudiante', 'estudiantes')} sin Telegram activo (sus notas no les llegan por Telegram)`,
+        sinTelegram.map(e => e.codigo), 'telegramAdmin', 'Ver vínculos');
+    } else sinDatos.push('vínculos de Telegram');
+    if (notif) {
+      const fallidos = notif.enviosPorEstado.FALLIDO || 0;
+      if (fallidos) item(`${plural(fallidos, 'envío fallido', 'envíos fallidos')} a Telegram`, [], 'telegramAdmin', 'Ver historial');
+    }
+    pendientes.replaceChildren(
+      items.length ? h('ul', { class: 'pendientes' }, items) : h('p', { class: 'todo-ok' }, 'Todo en orden: no hay pendientes.'),
+      sinDatos.length ? vacio('No se pudo revisar: ' + sinDatos.join(', ') + ' (servicio no disponible).') : '');
+
+    envios.replaceChildren(ultimosEnvios ? historialTabla(ultimosEnvios) : h('p', { class: 'msg error' }, 'MS Notificaciones no disponible'));
+    actividad.replaceChildren(ultimaActividad
+      ? tabla([['Fecha', x => fecha(x.fecha)], ['Servicio', x => x.servicio], ['Acción', x => x.accion], ['Usuario', x => x.usuario]],
+        ultimaActividad)
+      : h('p', { class: 'msg error' }, 'MS Auditoría no disponible'));
+    hora.textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-PE');
+  };
+
+  actualizar();
+  // se refresca solo cada 30 s mientras el panel esté a la vista
+  const reloj = setInterval(() => {
+    if (!stats.isConnected) { clearInterval(reloj); return; }
+    if (document.visibilityState === 'visible') actualizar();
+  }, 30000);
+
+  return h('div', {},
+    h('div', { class: 'fila', style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0;font-size:18px' }, 'Panel administrativo'),
+      h('div', { class: 'acciones', style: 'align-items:center' }, hora, boton)),
+    stats,
+    tarjeta('Por atender', pendientes),
+    tarjeta('Últimos envíos', envios),
+    tarjeta('Actividad reciente', actividad));
+}
+
+// ---------- vistas por rol ----------
+const vistas = {
+  panel: async () => panelAdministrador(),
+
+  misNotas: async () => reporteVista(await api('/api/reportes/mis-notas')),
+
+  recomendaciones: async () => {
+    const lista = await api('/api/ia/recomendaciones/' + sesion.codigoEstudiante);
+    if (!lista.length) return h('p', { class: 'vacio' }, 'Aún no hay recomendaciones.');
+    return h('div', {}, lista.map(r => tarjeta(`${r.curso} · ${r.evaluacion} (${r.nota.toFixed(2)})`,
+      h('p', {}, h('strong', {}, 'Resumen: '), r.resumenDesempeno),
+      h('p', {}, h('strong', {}, 'Recomendación de estudio: '), r.recomendacionEstudio),
+      h('p', {}, h('strong', {}, 'Sugerencia de refuerzo: '), r.sugerenciaRefuerzo),
+      h('small', { class: 'vacio' }, `${fecha(r.fecha)} · generada por ${r.generadaPor}`))));
+  },
+
+  telegramEstudiante: async () => {
+    const hist = h('div'), estado = h('div');
+    const cargarEstado = () => cargarEn(estado, async () => {
+      let v;
+      try { v = await api('/api/notificaciones/vinculos/' + sesion.codigoEstudiante); }
+      catch (e) { return vacio('Aún no has vinculado tu Telegram.'); }
+      return h('div', { class: 'fila' },
+        h('p', {}, 'chatId ', h('strong', {}, v.chatId), ' · ', estadoVinculo(v)),
+        h('button', { class: 'chico', onclick: async ev => {
+          ev.target.disabled = true;
+          try { await api(`/api/notificaciones/vinculos/${sesion.codigoEstudiante}/estado?activo=${!v.activo}`, 'PATCH'); }
+          finally { cargarEstado(); }
+        } }, v.activo ? 'Pausar notificaciones' : 'Reanudar notificaciones'));
+    });
+    cargarEstado();
+    cargarEn(hist, async () => historialTabla(await api('/api/notificaciones/historial/' + sesion.codigoEstudiante)));
+    return h('div', {},
+      tarjeta('Mi Telegram', estado),
+      tarjeta('Vincular mi Telegram', vincularConCodigo(cargarEstado)),
+      tarjeta('Mis notificaciones', hist));
+  },
+
+  publicar: async () => {
+    const propias = await seccionesPropias();
+    if (!propias.length) return tarjeta('Publicar nota', vacio('No tienes secciones asignadas.'));
+    const selEval = h('select', { name: 'evaluacionId', required: true });
+    const codigo = h('select', { name: 'codigoEstudiante', required: true });
+    const aviso = vacio('');
+    // evaluaciones y alumnos matriculados de la sección elegida
+    const cargarSeccion = async seccionId => {
+      const [evs, alumnos] = await Promise.all([api('/api/evaluaciones?seccionId=' + seccionId),
+        api(`/api/secciones/${seccionId}/estudiantes`)]);
+      selEval.replaceChildren(...evs.map(e => h('option', { value: e.id }, `${e.nombre} (${pct(e.peso)})`)));
+      codigo.replaceChildren(...alumnos.map(a => h('option', { value: a.codigoEstudiante }, `${a.nombreEstudiante} (${a.codigoEstudiante})`)));
+      aviso.textContent = [evs.length ? '' : 'Esta sección aún no tiene evaluaciones: créalas en la pestaña "Evaluaciones".',
+        alumnos.length ? '' : 'Esta sección aún no tiene estudiantes matriculados.'].filter(Boolean).join(' ');
+    };
+    await cargarSeccion(propias[0].id);
+    const msg = h('div', { class: 'msg', role: 'status' });
+    const valor = h('input', { name: 'valor', type: 'number', min: 0, max: 20, step: '0.01', required: true });
+    const form = h('form', {},
+      h('label', {}, 'Sección', selectorSeccion(propias, id => cargarSeccion(id).catch(e => { aviso.textContent = e.message; }))),
+      h('label', {}, 'Evaluación', selEval),
+      h('label', {}, 'Estudiante', codigo),
+      h('label', {}, 'Nota (0 a 20)', valor),
+      h('button', { class: 'primario', type: 'submit' }, 'Publicar'));
+    alEnviar(form, msg, async d => {
+      const n = await api('/api/notas', 'POST', { codigoEstudiante: d.codigoEstudiante.trim(), evaluacionId: Number(d.evaluacionId), valor: Number(d.valor) });
+      valor.value = '';
+      return `Nota ${n.valor.toFixed(2)} publicada para ${n.nombreEstudiante} en "${n.evaluacion}". Notificación solicitada.`;
+    });
+    return tarjeta('Publicar nota (se notifica al estudiante por Telegram)', form, aviso, msg);
+  },
+
+  evaluaciones: async () => {
+    const propias = await seccionesPropias();
+    if (!propias.length) return tarjeta('Evaluaciones', vacio('No tienes secciones asignadas.'));
+    let seccionId = propias[0].id;
+    const lista = h('div'), editor = h('div');
+    const formEvaluacion = (ev, disponible) => {
+      const valorDe = (v, extra = {}) => (v == null ? extra : { ...extra, value: v });
+      return tarjeta(ev ? `Editar "${ev.nombre}"` : 'Nueva evaluación',
+        formulario([
+          { n: 'nombre', l: 'Nombre (ej. Examen parcial)', extra: valorDe(ev?.nombre, { maxlength: 100 }) },
+          { n: 'peso', l: `Peso % (disponible ${pct(disponible)})`, tipo: 'number', extra: valorDe(ev?.peso, { min: 0.01, max: 100, step: '0.01' }) },
+          { n: 'fecha', l: 'Fecha (opcional)', tipo: 'date', req: false, extra: valorDe(ev?.fecha) }],
+          ev ? 'Guardar cambios' : 'Crear', async d => {
+            const cuerpo = { nombre: d.nombre.trim(), peso: Number(d.peso), fecha: d.fecha || null };
+            if (ev) await api('/api/evaluaciones/' + ev.id, 'PUT', cuerpo);
+            else await api('/api/evaluaciones', 'POST', { ...cuerpo, seccionId });
+            mostrar(ev ? 'Evaluación actualizada' : 'Evaluación creada');
+            return '';
+          }),
+        ev ? h('button', { class: 'chico', type: 'button', onclick: () => mostrar() }, 'Cancelar edición') : '');
+    };
+    const mostrar = estado => cargarEn(lista, async () => {
+      const evs = await api('/api/evaluaciones?seccionId=' + seccionId);
+      const total = evs.reduce((a, e) => a + e.peso, 0);
+      editor.replaceChildren(total < 100 ? formEvaluacion(null, 100 - total) : vacio('La sección ya tiene el 100 % asignado. Edita un peso si necesitas otra evaluación.'));
+      return h('div', {},
+        estado ? h('p', { class: 'msg ok' }, estado) : '',
+        h('p', {}, 'Peso asignado: ', h('strong', {}, pct(total)), ' de 100 %'),
+        tabla([['Evaluación', e => e.nombre], ['Peso', e => pct(e.peso)], ['Fecha', e => e.fecha || ''],
+          ['', e => h('div', { class: 'acciones' },
+            h('button', { class: 'chico', onclick: () => editor.replaceChildren(formEvaluacion(e, 100 - total + e.peso)) }, 'Editar'),
+            h('button', { class: 'chico', onclick: async () => {
+              if (!confirm(`¿Eliminar la evaluación "${e.nombre}"?`)) return;
+              try { await api('/api/evaluaciones/' + e.id, 'DELETE'); mostrar('Evaluación eliminada'); }
+              catch (err) { alert(err.message); }
+            } }, 'Eliminar'))]], evs));
+    });
+    mostrar();
+    return h('div', {},
+      tarjeta('Evaluaciones de la sección (los pesos forman el promedio del curso)',
+        h('label', {}, 'Sección', selectorSeccion(propias, id => { seccionId = id; mostrar(); })), lista),
+      editor);
+  },
+
+  notasSeccion: async () => {
+    const propias = await seccionesPropias();
+    if (!propias.length) return tarjeta('Notas de la sección', vacio('No tienes secciones asignadas.'));
+    let seccionId = propias[0].id;
+    const salida = h('div'), correccion = h('div');
+    const cargarTabla = () => cargarEn(salida, async () => tabla([
+      ['Estudiante', n => n.codigoEstudiante + ' · ' + n.nombreEstudiante],
+      ['Evaluación', n => n.evaluacionId == null
+        ? conMarcaHistorica(n.evaluacion, 'Anterior a las evaluaciones y sin enlazar a una: no tiene peso') : n.evaluacion],
+      ['Nota', n => [n.valor.toFixed(2), n.fechaCorreccion ? ' ' : '',
+        n.fechaCorreccion ? marcaCorregida(`Corregida por ${n.corregidoPor} el ${fecha(n.fechaCorreccion)}`) : '']],
+      ['Fecha', n => fecha(n.fecha)],
+      ['', n => h('button', { class: 'chico', onclick: () => abrirCorreccion(n) }, 'Corregir')]],
+      await api('/api/notas/seccion/' + seccionId)));
+    const abrirCorreccion = n => correccion.replaceChildren(tarjeta(
+      `Corregir nota de ${n.nombreEstudiante} · ${n.evaluacion} (actual ${n.valor.toFixed(2)})`,
+      formulario([
+        { n: 'valor', l: 'Nueva nota (0 a 20)', tipo: 'number', extra: { min: 0, max: 20, step: '0.01' } },
+        { n: 'motivo', l: 'Motivo de la corrección', extra: { maxlength: 200 } }],
+        'Guardar corrección', async d => {
+          const c = await api('/api/notas/' + n.id, 'PUT', { valor: Number(d.valor), motivo: d.motivo.trim() });
+          cargarTabla();
+          // se cierra el formulario: su título mostraba el valor anterior
+          const texto = `Nota de ${n.nombreEstudiante} en ${c.evaluacion} corregida a ${c.valor.toFixed(2)}. Se notificó al estudiante.`;
+          correccion.replaceChildren(h('p', { class: 'msg ok', role: 'status' }, texto));
+          return texto;
+        })));
+    cargarTabla();
+    return h('div', {},
+      tarjeta('Notas de la sección',
+        h('label', {}, 'Sección', selectorSeccion(propias, id => { seccionId = id; correccion.replaceChildren(); cargarTabla(); })), salida),
+      correccion);
+  },
+
+  alumnos: async () => {
+    const titulo = sesion.rol === 'ADMINISTRADOR' ? 'Alumnos por sección' : 'Mis alumnos';
+    const propias = await seccionesPropias();
+    if (!propias.length) return tarjeta(titulo, vacio('No tienes secciones asignadas.'));
+    let seccionId = propias[0].id;
+    const lista = h('div'), reporte = h('div');
+    const verReporte = a => cargarEn(reporte, async () => tarjeta(`Reporte de ${a.nombreEstudiante} (${a.codigoEstudiante})`,
+      reporteVista(await api('/api/reportes/estudiantes/' + encodeURIComponent(a.codigoEstudiante)))));
+    const cargar = () => cargarEn(lista, async () => {
+      const alumnos = await api(`/api/secciones/${seccionId}/estudiantes`);
+      if (!alumnos.length) return vacio('Aún no hay estudiantes matriculados en esta sección.');
+      return h('div', {}, vacio(alumnos.length === 1 ? '1 estudiante matriculado' : `${alumnos.length} estudiantes matriculados`),
+        tabla([['Código', a => a.codigoEstudiante], ['Estudiante', a => a.nombreEstudiante],
+          ['', a => h('button', { class: 'chico', onclick: () => verReporte(a) }, 'Ver reporte')]], alumnos));
+    });
+    cargar();
+    return h('div', {},
+      tarjeta(titulo,
+        h('label', {}, 'Sección', selectorSeccion(propias, id => { seccionId = id; reporte.replaceChildren(); cargar(); })), lista),
+      reporte);
+  },
+
+  reporteEstudiante: async () => {
+    const salida = h('div');
+    return tarjeta('Reporte de notas de un estudiante',
+      sesion.rol === 'DOCENTE' ? vacio('Solo de los estudiantes matriculados en tus secciones, con los cursos que dictas.') : '',
+      formulario([{ n: 'codigo', l: 'Código del estudiante' }], 'Consultar', async d => {
+        salida.replaceChildren(reporteVista(await api('/api/reportes/estudiantes/' + encodeURIComponent(d.codigo.trim()))));
+        return '';
+      }), salida);
+  },
+
+  usuarios: async () => {
+    const cuerpo = h('div'), editor = h('div'), aviso = h('div', { class: 'msg', role: 'status' });
+    const avisar = (texto, error) => { aviso.className = 'msg' + (error ? ' error' : ' ok'); aviso.textContent = texto; };
+    const accion = fn => async () => {
+      try { avisar(await fn() || ''); recargar(); } catch (e) { avisar(e.message, true); }
+    };
+    const abrirEdicion = u => editor.replaceChildren(tarjeta(`Editar a ${u.username}`,
+      vacio('El nombre de usuario no se cambia: secciones, notas y auditoría lo usan.'),
+      formulario([
+        { n: 'rol', l: 'Rol', opciones: Object.entries(ROLES), valor: u.rol },
+        { n: 'codigoEstudiante', l: 'Código (solo estudiante)', req: false, extra: { value: u.codigoEstudiante || '' } }],
+        'Guardar cambios', async d => {
+          await api(`/api/usuarios/${u.id}`, 'PUT', { rol: d.rol, codigoEstudiante: d.codigoEstudiante.trim() || null });
+          recargar(); return 'Usuario actualizado';
+        })));
+    const abrirRestablecer = u => editor.replaceChildren(tarjeta(`Restablecer la contraseña de ${u.username}`,
+      formulario([{ n: 'password', l: 'Contraseña nueva (mín. 8)', tipo: 'password', extra: { minlength: 8, autocomplete: 'new-password' } }],
+        'Restablecer', async d => {
+          await api(`/api/usuarios/${u.id}/password`, 'PUT', { password: d.password });
+          return `Contraseña de ${u.username} restablecida. Entrégasela; podrá cambiarla en «Mi cuenta».`;
+        })));
+    const acciones = u => u.username === sesion.username ? vacio('Tu cuenta: cambia tu contraseña en «Mi cuenta»') : h('div', { class: 'acciones' },
+      h('button', { class: 'chico', onclick: () => abrirEdicion(u) }, 'Editar'),
+      h('button', { class: 'chico', onclick: () => abrirRestablecer(u) }, 'Contraseña'),
+      h('button', { class: 'chico', onclick: accion(async () => {
+        await api(`/api/usuarios/${u.id}/estado?activo=${!u.activo}`, 'PATCH');
+        return `${u.username} ${u.activo ? 'desactivado' : 'activado'}`;
+      }) }, u.activo ? 'Desactivar' : 'Activar'),
+      h('button', { class: 'chico', onclick: accion(async () => {
+        if (!confirm(`¿Eliminar al usuario "${u.username}"? Esta acción no se puede deshacer; para impedirle entrar basta con desactivarlo.`)) return '';
+        await api(`/api/usuarios/${u.id}`, 'DELETE');
+        editor.replaceChildren();
+        return `Usuario ${u.username} eliminado`;
+      }) }, 'Eliminar'));
+    const recargar = () => cargarEn(cuerpo, async () => tabla([
+      ['Usuario', u => u.username], ['Rol', u => ROLES[u.rol] || u.rol], ['Código', u => u.codigoEstudiante || ''],
+      ['Estado', u => h('span', { class: 'badge ' + (u.activo ? 'APROBADO' : 'DESAPROBADO') }, u.activo ? 'Activo' : 'Inactivo')],
+      ['', acciones]],
+      await api('/api/usuarios')));
+    recargar();
+    return h('div', {},
+      tarjeta('Nuevo usuario', formulario([
+        { n: 'username', l: 'Usuario' }, { n: 'password', l: 'Contraseña (mín. 8)', tipo: 'password', extra: { minlength: 8, autocomplete: 'new-password' } },
+        { n: 'rol', l: 'Rol', opciones: Object.entries(ROLES) },
+        { n: 'codigoEstudiante', l: 'Código (solo estudiante)', req: false }], 'Crear', async d => {
+          await api('/api/usuarios', 'POST', { username: d.username.trim(), password: d.password, rol: d.rol, codigoEstudiante: d.codigoEstudiante.trim() || null });
+          recargar(); return 'Usuario creado';
+        })),
+      editor,
+      tarjeta('Usuarios', aviso, cuerpo));
+  },
+
+  miCuenta: async () => {
+    const vista = formulario([
+      { n: 'actual', l: 'Contraseña actual', tipo: 'password', extra: { autocomplete: 'current-password' } },
+      { n: 'nueva', l: 'Contraseña nueva (mín. 8)', tipo: 'password', extra: { minlength: 8, autocomplete: 'new-password' } },
+      { n: 'repetir', l: 'Repite la contraseña nueva', tipo: 'password', extra: { minlength: 8, autocomplete: 'new-password' } }],
+      'Cambiar contraseña', async d => {
+        if (d.nueva !== d.repetir) throw new Error('Las contraseñas nuevas no coinciden');
+        await api('/api/auth/password', 'PUT', { actual: d.actual, nueva: d.nueva });
+        vista.querySelector('form').reset();
+        return 'Contraseña cambiada. Úsala desde tu próximo inicio de sesión.';
+      });
+    return tarjeta('Cambiar mi contraseña', vista);
+  },
+
+  academico: async () => {
+    const raiz = h('div');
+    let tarjetas = {};
+    /** Tras crear algo se vuelven a pedir los datos y se repinta la vista; el mensaje queda en la misma tarjeta. */
+    const yActualizar = (clave, fn) => async d => {
+      const texto = await fn(d);
+      try { await pintarAcademico(); }
+      catch (e) { return `${texto} (no se pudieron actualizar las listas: ${e.message})`; }
+      const msg = tarjetas[clave]?.querySelector('.msg');
+      if (msg) { msg.className = 'msg ok'; msg.textContent = texto; }
+      return texto;
+    };
+    const pintarAcademico = async () => {
+      const [cursos, secciones, usuarios, estudiantes] = await Promise.all(
+        [api('/api/cursos'), api('/api/secciones'), api('/api/usuarios'), api('/api/estudiantes')]);
+      // solo docentes activos: el servidor rechaza cualquier otro usuario
+      const opcDocentes = usuarios.filter(u => u.rol === 'DOCENTE' && u.activo).map(u => [u.username, u.username]);
+      const nombre = id => cursos.find(c => c.id === id)?.nombre || 'Curso ' + id;
+      const opcSecc = secciones.map(s => [s.id, `${nombre(s.cursoId)} · ${s.codigo} · ${s.periodo}`]);
+      tarjetas = {
+        estudiante: tarjeta('Registrar estudiante', formulario([{ n: 'codigo', l: 'Código de matrícula' }, { n: 'nombres', l: 'Nombres' }, { n: 'apellidos', l: 'Apellidos' }],
+          'Registrar', yActualizar('estudiante', async d => { await api('/api/estudiantes', 'POST', d); return `Estudiante ${d.codigo.trim()} registrado`; }))),
+        curso: tarjeta('Crear curso', formulario([{ n: 'codigo', l: 'Código' }, { n: 'nombre', l: 'Nombre' }],
+          'Crear', yActualizar('curso', async d => { await api('/api/cursos', 'POST', d); return `Curso ${d.nombre.trim()} creado`; }))),
+        seccion: cursos.length ? tarjeta('Crear sección', formulario([
+          { n: 'cursoId', l: 'Curso', opciones: cursos.map(c => [c.id, c.nombre]) }, { n: 'codigo', l: 'Sección (A, B…)' },
+          { n: 'periodo', l: 'Periodo (2026-II)' }, { n: 'docente', l: 'Docente', opciones: opcDocentes }],
+          'Crear', yActualizar('seccion', async d => {
+            await api('/api/secciones', 'POST', { ...d, cursoId: Number(d.cursoId) });
+            return `Sección ${d.codigo.trim()} · ${d.periodo.trim()} creada`;
+          }))) : '',
+        matricula: secciones.length && estudiantes.length ? tarjeta('Matricular estudiante', formulario([
+          { n: 'codigoEstudiante', l: 'Estudiante', opciones: estudiantes.map(e => [e.codigo, `${e.codigo} · ${e.nombres} ${e.apellidos}`]) },
+          { n: 'seccionId', l: 'Sección', opciones: opcSecc }],
+          'Matricular', async d => { await api('/api/matriculas', 'POST', { codigoEstudiante: d.codigoEstudiante, seccionId: Number(d.seccionId) }); return 'Matrícula registrada'; })) : '',
+        cursos: tarjeta('Cursos', tabla([['Código', c => c.codigo], ['Curso', c => c.nombre],
+          ['Secciones', c => String(secciones.filter(s => s.cursoId === c.id).length)]], cursos)),
+        docentes: secciones.length ? tarjeta('Docente de cada sección', docentesDeSecciones(secciones, nombre, opcDocentes)) : '',
+        estudiantes: tarjeta('Estudiantes', tabla([['Código', e => e.codigo], ['Estudiante', e => e.nombres + ' ' + e.apellidos]], estudiantes))
+      };
+      raiz.replaceChildren(...Object.values(tarjetas));
+    };
+    await pintarAcademico();
+    return raiz;
+  },
+
+  telegramAdmin: async () => {
+    const vinc = h('div'), hist = h('div');
+    const aviso = h('div', { class: 'msg', role: 'status' });
+    const cargarVinculos = () => cargarEn(vinc, async () => tabla([
+      ['Estudiante', v => v.codigoEstudiante], ['chatId', v => v.chatId], ['Estado', estadoVinculo], ['Fecha', v => fecha(v.fecha)],
+      ['', v => h('button', { class: 'chico', onclick: async () => {
+        try {
+          await api(`/api/notificaciones/vinculos/${encodeURIComponent(v.codigoEstudiante)}/estado?activo=${!v.activo}`, 'PATCH');
+          aviso.className = 'msg ok'; aviso.textContent = `Vínculo de ${v.codigoEstudiante} ${v.activo ? 'desactivado' : 'activado'}`;
+        } catch (e) { aviso.className = 'msg error'; aviso.textContent = e.message; }
+        cargarVinculos();
+      } }, v.activo ? 'Desactivar' : 'Activar')]],
+      await api('/api/notificaciones/vinculos')));
+    cargarVinculos();
+    cargarEn(hist, async () => historialTabla(await api('/api/notificaciones/historial')));
+    return h('div', {},
+      tarjeta('Vincular un chat manualmente (soporte)',
+        vacio('Los estudiantes se vinculan solos en su pestaña Telegram con un código y el bot. Usa esto solo si ya conoces su chatId.'),
+        formulario([{ n: 'codigoEstudiante', l: 'Código del estudiante' },
+        { n: 'chatId', l: 'chatId de Telegram', extra: { inputmode: 'numeric', pattern: '-?[0-9]{5,20}' } }],
+        'Vincular', async d => { await api('/api/notificaciones/vinculos', 'POST', { ...d, codigoEstudiante: d.codigoEstudiante.trim() }); cargarVinculos(); return 'Vínculo guardado'; })),
+      tarjeta('Vínculos', aviso, vinc), tarjeta('Historial de envíos', hist));
+  },
+
+  auditoria: async () => {
+    const salida = h('div');
+    const buscar = d => cargarEn(salida, async () => {
+      const q = new URLSearchParams(Object.entries(d).filter(([, v]) => v && v.trim())).toString();
+      return tabla([['Fecha', r => fecha(r.fecha)], ['Servicio', r => r.servicio], ['Acción', r => r.accion], ['Usuario', r => r.usuario], ['Detalle', r => r.detalle]],
+        await api('/api/auditoria' + (q ? '?' + q : '')));
+    });
+    buscar({});
+    return tarjeta('Auditoría e historial', formulario([{ n: 'servicio', l: 'Servicio', req: false }, { n: 'usuario', l: 'Usuario', req: false },
+      { n: 'accion', l: 'Acción', req: false }], 'Filtrar', async d => { buscar(d); return ''; }), salida);
+  }
+};
+
+const MENU = {
+  ESTUDIANTE: [['Mis notas', 'misNotas'], ['Recomendaciones', 'recomendaciones'], ['Telegram', 'telegramEstudiante'],
+    ['Mi cuenta', 'miCuenta']],
+  DOCENTE: [['Publicar nota', 'publicar'], ['Evaluaciones', 'evaluaciones'], ['Notas de la sección', 'notasSeccion'],
+    ['Mis alumnos', 'alumnos'], ['Reporte de estudiante', 'reporteEstudiante'], ['Mi cuenta', 'miCuenta']],
+  ADMINISTRADOR: [['Panel', 'panel'], ['Usuarios', 'usuarios'], ['Académico', 'academico'], ['Evaluaciones', 'evaluaciones'],
+    ['Publicar nota', 'publicar'], ['Notas de la sección', 'notasSeccion'], ['Alumnos', 'alumnos'],
+    ['Reporte de estudiante', 'reporteEstudiante'],
+    ['Telegram', 'telegramAdmin'], ['Auditoría', 'auditoria'], ['Mi cuenta', 'miCuenta']]
+};
+
+// ---------- sesión y pantalla principal ----------
+function cerrarSesion() {
+  sesion = null;
+  try { sessionStorage.removeItem('sesion'); } catch (e) { /* sin almacenamiento */ }
+  pintar();
+}
+
+function pantallaLogin() {
+  const msg = h('div', { class: 'msg error', role: 'alert' });
+  const form = h('form', { class: '', style: 'grid-template-columns:1fr' },
+    h('label', {}, 'Usuario', h('input', { name: 'username', autocomplete: 'username', required: true, autofocus: true })),
+    h('label', {}, 'Contraseña', h('input', { name: 'password', type: 'password', autocomplete: 'current-password', required: true })),
+    h('button', { class: 'primario', type: 'submit' }, 'Ingresar'));
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault(); msg.textContent = '';
+    try {
+      const r = await api('/api/auth/login', 'POST', Object.fromEntries(new FormData(form).entries()));
+      sesion = { token: r.token, username: r.username, rol: r.rol, codigoEstudiante: r.codigoEstudiante };
+      try { sessionStorage.setItem('sesion', JSON.stringify(sesion)); } catch (e) { /* sin almacenamiento */ }
+      pintar();
+    } catch (e) { msg.textContent = e.message; }
+  });
+  return h('section', { class: 'card login' }, h('h2', {}, 'Iniciar sesión'), form, msg);
+}
+
+function pintar() {
+  const app = $('#app'), barra = $('#barra');
+  if (!sesion) { barra.hidden = true; app.replaceChildren(pantallaLogin()); return; }
+  barra.hidden = false;
+  barra.replaceChildren(
+    h('span', { class: 'avatar', 'aria-hidden': 'true' }, sesion.username.charAt(0)),
+    h('span', { class: 'quien' }, h('strong', {}, sesion.username), h('span', {}, ROLES[sesion.rol] || sesion.rol)),
+    h('button', { onclick: cerrarSesion, title: 'Cerrar sesión' }, ICONO_SALIR.cloneNode(true), 'Salir'));
+  const contenido = h('div');
+  const menu = h('nav', { 'aria-label': 'Secciones' });
+  const abrir = (boton, vista) => {
+    menu.querySelectorAll('button').forEach(b => b.removeAttribute('aria-current'));
+    boton.setAttribute('aria-current', 'true');
+    cargarEn(contenido, vistas[vista]);
+  };
+  (MENU[sesion.rol] || []).forEach(([titulo, vista]) => {
+    const b = h('button', { type: 'button', 'data-vista': vista }, titulo);
+    b.addEventListener('click', () => abrir(b, vista));
+    menu.append(b);
+  });
+  app.replaceChildren(menu, contenido);
+  menu.querySelector('button')?.click();
+}
+function $(s) { return document.querySelector(s); }
+pintar();
+</script>
+</body>
+</html>

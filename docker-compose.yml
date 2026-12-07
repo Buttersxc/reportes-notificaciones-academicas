@@ -1,0 +1,169 @@
+# Infraestructura de contenedores (Docker) del sistema.
+#   docker compose up -d --build                     -> MySQL + 6 microservicios + gateway  (http://localhost:8080)
+#   docker compose --profile mensajeria up -d --build -> además RabbitMQ (poner MENSAJERIA=rabbitmq en .env)
+#   docker compose --profile calidad up -d            -> además SonarQube (http://localhost:9000)
+#   docker compose ps                                 -> estado de salud (healthy) de cada contenedor
+# Producción (imágenes publicadas en GHCR, sin compilar): docker-compose.prod.yml
+
+# Chequeo de salud común: cada servicio responde en /actuator/health de su propio puerto.
+x-salud: &salud
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+
+x-servicio: &servicio
+  restart: on-failure
+  depends_on:
+    mysql:
+      condition: service_healthy
+  environment: &entorno
+    DB_USER: root
+    DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    JWT_SECRET: ${JWT_SECRET:-epis-upt-clave-secreta-jwt-cambiar-en-produccion-2026}
+    SEED_ENABLED: ${SEED_ENABLED:-true}
+    SEED_PASSWORD: ${SEED_PASSWORD:-Cambiar123*}
+    AUDITORIA_URL: http://auditoria-service:8086
+    USUARIOS_URL: http://usuarios-service:8081
+    ESTUDIANTES_URL: http://estudiantes-service:8082
+    NOTIFICACIONES_URL: http://notificaciones-service:8084
+    IA_URL: http://ia-service:8085
+    RABBIT_HOST: rabbitmq
+    RABBIT_USER: ${RABBIT_USER:-reportes}
+    RABBIT_PASSWORD: ${RABBIT_PASSWORD:-reportes}
+    MENSAJERIA: ${MENSAJERIA:-rest}
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    profiles: ["mensajeria"]
+    # "guest" solo entra desde localhost; los microservicios usan este usuario
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER:-reportes}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:-reportes}
+    ports:
+      - "15672:15672"
+
+  sonarqube:
+    image: sonarqube:community
+    profiles: ["calidad"]
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+
+  auditoria-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: auditoria-service } }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/notificaciones_db?serverTimezone=UTC
+
+  usuarios-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: usuarios-service } }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/academica_db?serverTimezone=UTC
+
+  estudiantes-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: estudiantes-service } }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/academica_db?serverTimezone=UTC
+
+  reportes-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: reportes-service } }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/academica_db?serverTimezone=UTC
+
+  ia-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: ia-service } }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/notificaciones_db?serverTimezone=UTC
+      IA_PROVEEDOR: ${IA_PROVEEDOR:-reglas}
+      IA_BASE_URL: ${IA_BASE_URL:-https://api.openai.com/v1}
+      IA_MODELO: ${IA_MODELO:-gpt-4o-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+  notificaciones-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: notificaciones-service } }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/notificaciones_db?serverTimezone=UTC
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-true}
+
+  api-gateway:
+    build: { context: ., args: { MODULE: api-gateway } }
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-epis-upt-clave-secreta-jwt-cambiar-en-produccion-2026}
+      USUARIOS_URL: http://usuarios-service:8081
+      ESTUDIANTES_URL: http://estudiantes-service:8082
+      REPORTES_URL: http://reportes-service:8083
+      NOTIFICACIONES_URL: http://notificaciones-service:8084
+      IA_URL: http://ia-service:8085
+      AUDITORIA_URL: http://auditoria-service:8086
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+    # El gateway (y el cliente web) se abre cuando todos los microservicios ya responden.
+    depends_on:
+      usuarios-service:
+        condition: service_healthy
+      estudiantes-service:
+        condition: service_healthy
+      reportes-service:
+        condition: service_healthy
+      notificaciones-service:
+        condition: service_healthy
+      ia-service:
+        condition: service_healthy
+      auditoria-service:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  sonar-data:

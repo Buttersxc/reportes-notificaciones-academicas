@@ -1,0 +1,662 @@
+{
+  "info": {
+    "name": "Reportes y Notificaciones Académicas (vía API Gateway)",
+    "description": "1) Ejecuta un 'Login' (guarda el token en la variable {{token}}). 2) Usa el resto de peticiones con ese rol. Docente: primero 'Crear evaluación' (guarda {{evaluacionId}}), luego 'Publicar nota' (guarda {{notaId}}) y 'Corregir nota'. Administrador: 'Crear usuario' guarda {{usuarioId}} para editarlo, restablecer su contraseña, desactivarlo o eliminarlo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "codigoEstudiante",
+      "value": "2021000001"
+    },
+    {
+      "key": "seccionId",
+      "value": "1"
+    },
+    {
+      "key": "evaluacionId",
+      "value": ""
+    },
+    {
+      "key": "notaId",
+      "value": ""
+    },
+    {
+      "key": "usuarioId",
+      "value": ""
+    },
+    {
+      "key": "codigoVinculo",
+      "value": ""
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Autenticación",
+      "item": [
+        {
+          "name": "Login Administrador",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"admin\",\"password\":\"Cambiar123*\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Docente",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"docente\",\"password\":\"Cambiar123*\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Estudiante",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"estudiante\",\"password\":\"Cambiar123*\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar mi contraseña (cualquier rol)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/auth/password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"actual\": \"Cambiar123*\", \"nueva\": \"MiClaveNueva2026\"}"
+            }
+          }
+        },
+        {
+          "name": "Token inválido (Resource Server: 401 con WWW-Authenticate: Bearer)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token-manipulado",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reportes/mis-notas"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401 sin aceptar el token', () => pm.response.to.have.status(401));",
+                  "pm.test('cabecera estándar', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Bearer'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Administrador",
+      "item": [
+        {
+          "name": "Crear usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"docente2\",\"password\":\"Clave12345\",\"rol\":\"DOCENTE\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code < 300) pm.collectionVariables.set('usuarioId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Editar usuario (rol y código; el username no cambia)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rol\": \"ESTUDIANTE\", \"codigoEstudiante\": \"2021000002\"}"
+            }
+          }
+        },
+        {
+          "name": "Restablecer contraseña de un usuario",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}/password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\": \"Temporal2026\"}"
+            }
+          }
+        },
+        {
+          "name": "Desactivar usuario (activo=true lo reactiva)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}/estado?activo=false"
+          }
+        },
+        {
+          "name": "Eliminar usuario",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/usuarios/{{usuarioId}}"
+          }
+        },
+        {
+          "name": "Registrar estudiante",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/estudiantes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigo\":\"2022000002\",\"nombres\":\"Luis\",\"apellidos\":\"Mamani Flores\"}"
+            }
+          }
+        },
+        {
+          "name": "Crear curso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cursos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigo\":\"INF-202\",\"nombre\":\"Base de Datos II\"}"
+            }
+          }
+        },
+        {
+          "name": "Crear sección (el docente debe existir, ser DOCENTE y estar activo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/secciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"cursoId\":1,\"codigo\":\"B\",\"periodo\":\"2026-II\",\"docente\":\"docente\"}"
+            }
+          }
+        },
+        {
+          "name": "Reasignar el docente de una sección",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/secciones/{{seccionId}}/docente",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"docente\": \"docente\"}"
+            }
+          }
+        },
+        {
+          "name": "Matricular estudiante",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matriculas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigoEstudiante\":\"2022000002\",\"seccionId\":1}"
+            }
+          }
+        },
+        {
+          "name": "Vincular un chat manualmente (soporte; el código debe estar registrado)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notificaciones/vinculos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigoEstudiante\":\"{{codigoEstudiante}}\",\"chatId\":\"123456789\"}"
+            }
+          }
+        },
+        {
+          "name": "Desactivar vínculo de Telegram (activo=true lo reactiva)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/notificaciones/vinculos/{{codigoEstudiante}}/estado?activo=false"
+          }
+        },
+        {
+          "name": "Historial de envíos",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/notificaciones/historial"
+          }
+        },
+        {
+          "name": "Auditoría",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/auditoria?limite=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auditoria"
+              ],
+              "query": [
+                {
+                  "key": "limite",
+                  "value": "50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Panel: resumen académico (estudiantes, cursos, secciones, matrículas)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/academico/resumen"
+          }
+        },
+        {
+          "name": "Panel: resumen de notas (evaluaciones, corregidas, aprobatorias)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reportes/resumen"
+          }
+        },
+        {
+          "name": "Panel: resumen de notificaciones (vínculos y envíos por estado)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/notificaciones/resumen"
+          }
+        },
+        {
+          "name": "Panel: resumen de recomendaciones de IA",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/ia/resumen"
+          }
+        },
+        {
+          "name": "Panel: resumen de auditoría (total y últimas 24 h)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auditoria/resumen"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Docente",
+      "item": [
+        {
+          "name": "Crear evaluación (peso en % del promedio)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/evaluaciones",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"seccionId\": {{seccionId}}, \"nombre\": \"Examen parcial\", \"peso\": 30, \"fecha\": \"2026-10-15\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code < 300) pm.collectionVariables.set('evaluacionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Evaluaciones de la sección",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/evaluaciones?seccionId={{seccionId}}"
+          }
+        },
+        {
+          "name": "Publicar nota (dispara la notificación)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/notas",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"codigoEstudiante\": \"{{codigoEstudiante}}\", \"evaluacionId\": {{evaluacionId}}, \"valor\": 15.5}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code < 300) pm.collectionVariables.set('notaId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corregir nota (con motivo; se vuelve a notificar)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/notas/{{notaId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"valor\": 16.5, \"motivo\": \"Error de digitación\"}"
+            }
+          }
+        },
+        {
+          "name": "Notas de una sección",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/notas/seccion/{{seccionId}}"
+          }
+        },
+        {
+          "name": "Mis alumnos de una sección (solo secciones propias)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/secciones/{{seccionId}}/estudiantes"
+          }
+        },
+        {
+          "name": "Reporte de un estudiante (solo alumnos de sus secciones)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reportes/estudiantes/{{codigoEstudiante}}"
+          }
+        },
+        {
+          "name": "Editar evaluación",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/evaluaciones/{{evaluacionId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nombre\": \"Examen parcial\", \"peso\": 35, \"fecha\": \"2026-10-16\"}"
+            }
+          }
+        },
+        {
+          "name": "Eliminar evaluación (solo si no tiene notas)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/evaluaciones/{{evaluacionId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Estudiante",
+      "item": [
+        {
+          "name": "Mis notas (reporte)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/reportes/mis-notas"
+          }
+        },
+        {
+          "name": "Mis matrículas",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/estudiantes/{{codigoEstudiante}}/matriculas"
+          }
+        },
+        {
+          "name": "Mis recomendaciones de IA",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/ia/recomendaciones/{{codigoEstudiante}}"
+          }
+        },
+        {
+          "name": "Generar mi código de vínculo (luego /start CÓDIGO al bot)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/notificaciones/vinculos/{{codigoEstudiante}}/codigo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code < 300) pm.collectionVariables.set('codigoVinculo', pm.response.json().codigo);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simular /start CÓDIGO (solo sin TELEGRAM_BOT_TOKEN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notificaciones/telegram/simular",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"chatId\":\"123456789\",\"texto\":\"/start {{codigoVinculo}}\"}"
+            }
+          }
+        },
+        {
+          "name": "Mi vínculo de Telegram",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/notificaciones/vinculos/{{codigoEstudiante}}"
+          }
+        },
+        {
+          "name": "Pausar mis notificaciones (activo=true las reanuda)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/notificaciones/vinculos/{{codigoEstudiante}}/estado?activo=false"
+          }
+        },
+        {
+          "name": "Mis notificaciones",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/notificaciones/historial/{{codigoEstudiante}}"
+          }
+        }
+      ]
+    }
+  ]
+}

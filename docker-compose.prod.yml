@@ -1,0 +1,186 @@
+# Despliegue en producción con las imágenes que GitHub Actions publica en GHCR: en el servidor no se compila nada.
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d --wait
+# Necesita un archivo .env junto a este (copia de .env.prod.example). Lo normal es que lo ejecute el CI con
+# desplegar.sh; ver "Despliegue en producción" en el README.
+#
+# Diferencias con docker-compose.yml (desarrollo):
+#   - imágenes de ghcr.io/<GHCR_OWNER>/<servicio>:<IMAGE_TAG> en lugar de construirlas;
+#   - claves obligatorias (si falta alguna, docker compose no arranca y dice cuál);
+#   - los microservicios usan un usuario MySQL propio (MYSQL_USER), no root;
+#   - solo el gateway publica un puerto; MySQL y los microservicios quedan en la red interna;
+#   - sin usuarios de demostración: el primer administrador sale de ADMIN_USERNAME / ADMIN_PASSWORD;
+#   - reinicio automático, logs con rotación y memoria limitada por servicio.
+
+x-salud: &salud
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-servicio: &servicio
+  restart: unless-stopped
+  logging: *registro
+  deploy:
+    resources:
+      limits:
+        memory: ${MEMORIA_SERVICIO:-512m}
+  depends_on:
+    mysql:
+      condition: service_healthy
+  environment: &entorno
+    DB_USER: ${MYSQL_USER:-reportes}
+    DB_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en .env}
+    JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env (mínimo 32 bytes)}
+    SEED_ENABLED: ${SEED_ENABLED:-false}
+    SEED_PASSWORD: ${SEED_PASSWORD:-Cambiar123*}
+    AUDITORIA_URL: http://auditoria-service:8086
+    USUARIOS_URL: http://usuarios-service:8081
+    ESTUDIANTES_URL: http://estudiantes-service:8082
+    NOTIFICACIONES_URL: http://notificaciones-service:8084
+    IA_URL: http://ia-service:8085
+    MENSAJERIA: ${MENSAJERIA:-rest}
+    RABBIT_HOST: rabbitmq
+    RABBIT_USER: ${RABBIT_USER:-reportes}
+    RABBIT_PASSWORD: ${RABBIT_PASSWORD:-}
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    logging: *registro
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_USER: ${MYSQL_USER:-reportes}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-bases.sql:ro
+      - ./docker/mysql/usuario-app.sh:/docker-entrypoint-initdb.d/02-usuario-app.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Solo con MENSAJERIA=rabbitmq: pon COMPOSE_PROFILES=mensajeria en el .env (lo respetan compose y desplegar.sh)
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    profiles: ["mensajeria"]
+    restart: unless-stopped
+    logging: *registro
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBIT_USER:-reportes}
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:-}
+
+  auditoria-service:
+    <<: *servicio
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/auditoria-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/notificaciones_db?serverTimezone=UTC
+
+  usuarios-service:
+    <<: *servicio
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/usuarios-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/academica_db?serverTimezone=UTC
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+  estudiantes-service:
+    <<: *servicio
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/estudiantes-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/academica_db?serverTimezone=UTC
+
+  reportes-service:
+    <<: *servicio
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/reportes-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/academica_db?serverTimezone=UTC
+
+  ia-service:
+    <<: *servicio
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/ia-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/notificaciones_db?serverTimezone=UTC
+      IA_PROVEEDOR: ${IA_PROVEEDOR:-reglas}
+      IA_BASE_URL: ${IA_BASE_URL:-https://api.openai.com/v1}
+      IA_MODELO: ${IA_MODELO:-gpt-4o-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+  notificaciones-service:
+    <<: *servicio
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/notificaciones-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+    environment:
+      <<: *entorno
+      DB_URL: jdbc:mysql://mysql:3306/notificaciones_db?serverTimezone=UTC
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_POLLING: ${TELEGRAM_POLLING:-true}
+
+  api-gateway:
+    image: ghcr.io/${GHCR_OWNER:?Define GHCR_OWNER en .env}/api-gateway:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *registro
+    deploy:
+      resources:
+        limits:
+          memory: ${MEMORIA_SERVICIO:-512m}
+    ports:
+      - "${PUERTO_GATEWAY:-8080}:8080"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env (mínimo 32 bytes)}
+      USUARIOS_URL: http://usuarios-service:8081
+      ESTUDIANTES_URL: http://estudiantes-service:8082
+      REPORTES_URL: http://reportes-service:8083
+      NOTIFICACIONES_URL: http://notificaciones-service:8084
+      IA_URL: http://ia-service:8085
+      AUDITORIA_URL: http://auditoria-service:8086
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+    depends_on:
+      usuarios-service:
+        condition: service_healthy
+      estudiantes-service:
+        condition: service_healthy
+      reportes-service:
+        condition: service_healthy
+      notificaciones-service:
+        condition: service_healthy
+      ia-service:
+        condition: service_healthy
+      auditoria-service:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
